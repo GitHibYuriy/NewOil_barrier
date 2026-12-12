@@ -6,7 +6,7 @@
 **Radial–vertical multiphase reservoir simulation with aquifer support and local permeability barriers**
 
 Research software written for GNU Octave and the MATLAB Reservoir Simulation Toolbox (MRST). This repository preserves the tested NewOil_v31 source code as a baseline for subsequent studies of permeability-barrier effects on water coning.
-
+ChatGPT (OpenAI) was used as an auxiliary tool for code modification and debugging, with oversight of algorithms, physical verification and analysis of results.
 ## Scope
 
 - Radial–vertical reservoir grid and two-zone rock-property inputs.
