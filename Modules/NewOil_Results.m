@@ -40,7 +40,7 @@ xlabel('Time, days');
 ylabel('Production rate, m3/day');
 title('Liquid, oil and water production rates');
 
-legend('Liquid', 'Oil', 'Water', 'location', 'best');
+legend('Liquid', 'Oil', 'Water', 'location', 'northeast');
 
 % ============================================================
 % FIGURE 2: WATER CUT
@@ -113,24 +113,34 @@ colorbar;
 caxis([0 1]);
 
 % ============================================================
+% FIGURE 6: CHANGE IN WATER SATURATION
+% ============================================================
+
+dSw = state11.s(:,1) - state0.s(:,1);
+
+figure(36); clf;
+
+plotCellData(Gdepth, dSw, 'EdgeColor', 'none');
+
+view(2);
+set(gca, 'YDir', 'reverse');
+axis tight;
+
+xlabel('Radius, m');
+ylabel('Absolute depth, m');
+
+title(sprintf('Change in water saturation, t = %.1f days', t11/day));
+
+colorbar;
+caxis([-0.05 0.50]);
+colormap(jet(256));
+
+% ============================================================
 % SAVE FIGURES
 % ============================================================
 
-% Use the checkpoint directory as the results directory
-plotDir = fileparts(checkpointFile11);
 
-if ~exist(plotDir, 'dir')
-    mkdir(plotDir);
-end
 
-drawnow;
 
-print(31, fullfile(plotDir, '01_Production_rates.png'), '-dpng', '-r150');
-print(32, fullfile(plotDir, '02_Water_cut.png'), '-dpng', '-r150');
-print(33, fullfile(plotDir, '03_GOR.png'), '-dpng', '-r150');
-print(34, fullfile(plotDir, '04_Sw_initial.png'), '-dpng', '-r150');
-print(35, fullfile(plotDir, '05_Sw_final.png'), '-dpng', '-r150');
-
-fprintf('\nFive figures saved in:\n%s\n', plotDir);
 fprintf('=== STAGE 12 COMPLETE ===\n');
 % ============================================================

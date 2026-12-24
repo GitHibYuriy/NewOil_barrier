@@ -1,0 +1,2 @@
+DTMAX_d,Elapsed_s,Accepted_steps,Rejected_steps,Solver_calls,Mean_dt_d,Max_dt_d,Time_d,Aquifer_m3,BHP_bar,WCUT,Np_m3,Wp_m3
+31,631.3619919,288,38,327,4.753472222,31,1369,0,120,0.7476606656,16796.55007,34581.22167

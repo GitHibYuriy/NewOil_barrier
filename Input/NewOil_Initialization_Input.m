@@ -34,16 +34,16 @@
 % comparing to the validated mu=4 case; bar and kPa are not interchangeable.
 % ========================================================================
 
-EQUIL_DATUM_DEPTH_M = 2671.56; % equil pressure datum depth
-EQUIL_DATUM_PRESSURE_BAR = 283.66; % pressure at datum
-EQUIL_WOC_DEPTH_M = 2671.56; % water/oil contact depth
-EQUIL_PCOW_WOC_BAR = 0.0354; % oil-water capillary pressure at woc
-EQUIL_GOC_DEPTH_M = 2600.0; % gas/oil contact depth
-EQUIL_PCOG_GOC_BAR = 0.0; % gas-oil capillary pressure at goc
-EQUIL_ACCURACY = 1;            % equilibrium accuracy/control integer
-RSVD_DEPTHS_M = [2600.0; 2800.0]; % depth endpoints for dissolved gas profile
-ROCK_REF_PRESSURE_BAR = 289.0; % rock reference pressure
-ROCK_COMPRESSIBILITY_PER_BAR = 6.0e-5; % rock compressibility
-INITIAL_PRESSURE_KPA = 28366.0; % reference pressure for diagnostics
-INITIAL_REFERENCE_DEPTH_M = 2701.56; % depth of diagnostic reference pressure
-INITIAL_DATUM_DEPTH_M = 2671.56; % diagnostic datum depth
+EQUIL_DATUM_DEPTH_M = 2671.56;           % equil pressure datum depth
+EQUIL_DATUM_PRESSURE_BAR = 283.66;       % pressure at datum
+EQUIL_WOC_DEPTH_M = 2671.56;             % water/oil contact depth
+EQUIL_PCOW_WOC_BAR = 0.0354;             % oil-water capillary pressure at woc
+EQUIL_GOC_DEPTH_M = 2600.0;              % gas/oil contact depth
+EQUIL_PCOG_GOC_BAR = 0.0;                % gas-oil capillary pressure at goc
+EQUIL_ACCURACY = 1;                      % equilibrium accuracy/control integer
+RSVD_DEPTHS_M = [2600.0; 2800.0];        % depth endpoints for dissolved gas profile
+ROCK_REF_PRESSURE_BAR = 289.0;           % rock reference pressure
+ROCK_COMPRESSIBILITY_PER_BAR = 6.0e-5;   % rock compressibility
+INITIAL_PRESSURE_KPA = 28366.0;          % reference pressure for diagnostics
+INITIAL_REFERENCE_DEPTH_M = 2701.56;     % depth of diagnostic reference pressure
+INITIAL_DATUM_DEPTH_M = 2671.56;         % diagnostic datum depth

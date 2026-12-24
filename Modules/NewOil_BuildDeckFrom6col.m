@@ -45,7 +45,15 @@ src=sprintf(['RUNSPEC\nTITLE\nNewOil generated MRST adapter deck\n', ...
  'GRID\nINRAD\n%.12g /\nDRV\n'], Nr, Nz, Nz, gridData.rw);
 src=[src,sprintf('%.12g ',gridData.dr),sprintf('/\nDTHETAV\n360 /\nDZV\n')];
 src=[src,sprintf('%.12g ',gridData.dz),sprintf('/\nTOPS\n')];
-src=[src,sprintf('%.12g ',gridData.dtop),sprintf('/\n')];
+tops = zeros(1, Nr*Nz);
+zOffset = 0;
+for k = 1:Nz
+    ix = (k-1)*Nr + (1:Nr);
+    tops(ix) = gridData.dtop(:).' + zOffset;
+    zOffset = zOffset + gridData.dz(k);
+end
+assert(numel(tops) == Nr*Nz);
+src=[src,sprintf('%.12g ',tops),sprintf('/\n')];
 src=[src,sprintf('PORO\n'),sprintf('%.12g ',poro),sprintf('/\n')];
 src=[src,sprintf('PERMR\n'),sprintf('%.12g ',kr),sprintf('/\n')];
 src=[src,sprintf('PERMTHT\n'),sprintf('%.12g ',kr),sprintf('/\n')];
@@ -100,5 +108,7 @@ src=[src,sprintf('RSVD\n%.12g %.12g\n%.12g %.12g /\n', ...
 src=[src,sprintf('SUMMARY\nALL\nSCHEDULE\nEND\n')];
 fid=fopen(outFile,'w'); assert(fid>=0,'Cannot write generated deck');
 fwrite(fid,src); fclose(fid);
+if NewOil_DebugEnabled()
 fprintf('Generated MRST deck from ONE fluid source: Pb=%.4f bar, Rsb=%.6f\n',P(end),rsb);
+end
 end

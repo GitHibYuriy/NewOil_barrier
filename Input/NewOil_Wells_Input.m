@@ -31,12 +31,12 @@
 % The five entries are paired by position, not by the numerical K index.
 % ========================================================================
 
-WELL_NAME = 'Well_producer'; % well identifier
-WELL_TYPE = 'PRODUCER';    % producer
-WELL_PERF_K = (1:18).';    % perforated K indices
-WELL_RADIAL_I = 1;              % radial cell index
-WELL_WI_MDM = 1720.46; % explicit completion WI, mD*m
-WELL_RADIUS_M = 0.04; % borehole radius, m (diameter = 0.08 m)
-WELL_REF_DEPTH_M = 2700;  % BHP reference depth, m
-WELL_TEST_BHP_BAR = 80;    % test BHP, bar
-WELL_WI_BY_PERF_MDM = []; % perforation-specific WI, mD*m
+WELL_NAME = 'Well_producer';             % well identifier
+WELL_TYPE = 'PRODUCER';                  % producer
+WELL_PERF_K = (1:30).';                  % perforated K indices
+WELL_RADIAL_I = 1;                       % radial cell index
+WELL_WI_MDM = 1720.46;                   % explicit completion WI, mD*m
+WELL_RADIUS_M = 0.04;                    % borehole radius, m (diameter = 0.08 m)
+WELL_REF_DEPTH_M = EQUIL_WOC_DEPTH_M;    % BHP reference depth = WOC depth, m
+WELL_TEST_BHP_BAR = 80;                  % test BHP, bar
+WELL_WI_BY_PERF_MDM = [];                % perforation-specific WI, mD*m

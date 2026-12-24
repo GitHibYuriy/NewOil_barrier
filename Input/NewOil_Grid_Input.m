@@ -9,6 +9,28 @@
 %   to the current radial grid; preserve their order. Rock groups split at
 %   LOWER_LAYER_FIRST. The barrier ranges are inclusive; disabling the
 %   barrier preserves the reference case.
+% ROCK PROPERTY REGIONS
+%
+% Grid indices:
+%   I = radial cell index
+%   J = 1 (axisymmetric model)
+%   K = vertical layer index
+%
+% UPPER ZONE:
+%   I = 1:Nr, J = 1, K = 1:LOWER_LAYER_FIRST-1
+%
+% LOWER ZONE:
+%   I = 1:Nr, J = 1, K = LOWER_LAYER_FIRST:Nz
+%
+% PORO_UPPER / PORO_LOWER:
+%   Porosity assigned to the corresponding zone, fraction.
+%
+% KR_UPPER_MD / KR_LOWER_MD:
+%   Radial permeability assigned to the corresponding zone, mD.
+%
+% KZ_UPPER_MD / KZ_LOWER_MD:
+%   Base vertical permeability, mD.
+%   Actual vertical permeability is multiplied by KV_MULTIPLIER.
 %
 % PARAMETERS AND UNITS:
 %   rw: Inner radius [m]
@@ -45,7 +67,7 @@
 
 rw = 0.076;                            % inner radius, m
 dr = [0.08 0.42 0.5 1 repmat(2,1,14) repmat(10,1,37)]; % radial cell widths, m
-dz = [ones(1,30), 0.1, 1.0]; % layer thicknesses, m
+dz = [ones(1,30), 0.1, 1.0];                           % layer thicknesses, m
 dtop = [2637.56 2637.57 2637.59 2637.62 2637.71 2637.82 2637.93 2638.06 2638.79 ...
         2639.64 2640.58 2641.60 2642.68 2643.82 2645.01 2646.24 2647.51 2648.83 ...
         2650.17 2651.56 2652.97 2654.42 2655.90 2657.40 2658.93 2660.49 2662.07 ...
@@ -67,8 +89,10 @@ KZ_UPPER_MD = 40;                % upper vertical k, mD
 KZ_LOWER_MD = 100;              % lower vertical k, mD
 LOWER_LAYER_FIRST = 31;    % first lower K layer
 KV_MULTIPLIER = 1.0;  % 1.0 = validated v28 baseline
-BARRIER_ENABLED = false;  % false preserves validated v28 baseline
-BARRIER_I = [1 10];            % radial index range
+
+
+BARRIER_ENABLED = false; % false preserves validated v28 baseline
+BARRIER_I = [1 15];            % radial index range
 BARRIER_J = [1 1];              % circumferential index range
 BARRIER_K = [31 31];          % vertical index range
 BARRIER_KI_MD = 40;            % barrier radial k, mD

@@ -46,27 +46,43 @@
 % ========================================================================
 
 fprintf('Calendar-aware adaptive step, DTMAX = %.3f days\n', DTMAX_DAYS);
-SIMULATION_DAYS = (STOP_SERIAL-START_SERIAL); % effective STOP horizon
-TIMESTEP_DAYS = DTMAX_DAYS;      % compatibility metadata only
-OPERATE = 'LRAT';                % 'LRAT' or 'BHP'
-OPERATE_VALUE = 100;            % Final LRAT target, m3/day; BHP: bar
-LIMIT_BHP_MIN = 120;             % Minimum BHP while on LRAT, bar
-LIMIT_LRAT_MAX = 100;           % Must be >= final LRAT target, m3/day
-RAMP_LRAT_ENABLED = true;         % 20, 40, 60, 80, 100 m3/day
-RAMP_LRAT_START = 20;            % Initial LRAT, m3/day
-RAMP_LRAT_STEP = 20;             % Increase, m3/day
-RAMP_LRAT_EVERY_DAYS = 1;       % Increase every N days
-ENABLE_BHP_SWITCH = false;        % Preserve v26 behavior; enable after validation
-RETURN_TO_LRAT = false;           % Try returning from BHP to LRAT
-RETURN_MARGIN_BAR = 10;         % Hysteresis: trial BHP >= MIN + margin
-RETURN_CHECK_DAYS = 5;           % At most one return attempt every N days
-CONTROL_WCUT_MAX = 0.98;         % 0..1
-ACTION_WCUT = 'STOP';            % 'STOP' or 'WARNING'
-CONTROL_GOR_MAX = Inf;           % Surface gas/oil ratio; Inf disables
-ACTION_GOR = 'STOP';             % 'STOP' or 'WARNING'
-RESTART = false ;                 % true = resume saved checkpoint
-AQUIFER_COUPLING = 'FULLY_IMPLICIT';  % pressure-dependent AD source
-AQ_ITER_MAX = 12;                 % maximum MRST solves per trial timestep
-AQ_ITER_RTOL = 1e-4;              % relative influx-rate tolerance
-AQ_ITER_ATOL_M3D = 0.001;        % absolute influx-rate tolerance (m3/day)
-AQ_ITER_RELAX = 0.5;             % damped fixed point, (0,1]
+
+SIMULATION_DAYS = (STOP_SERIAL-START_SERIAL);   % effective STOP horizon
+TIMESTEP_DAYS = DTMAX_DAYS;                     % compatibility metadata only
+OPERATE = 'LRAT';                               % 'LRAT' or 'BHP'
+OPERATE_VALUE = 100;                            % Final LRAT target, m3/day; BHP: bar
+LIMIT_BHP_MIN = 120;                            % Minimum producing BHP, bar; hard in BHP_PRIORITY
+LIMIT_LRAT_MAX = 100;                           % Must be >= final LRAT target, m3/day
+RAMP_LRAT_ENABLED = true;                       % 20, 40, 60, 80, 100 m3/day
+RAMP_LRAT_START = 20;                           % Initial LRAT, m3/day
+RAMP_LRAT_STEP = 20;                            % Increase, m3/day
+RAMP_LRAT_EVERY_DAYS = 1;                       % Increase every N days
+ENABLE_BHP_SWITCH = true;                       % Enforce minimum BHP
+% STRICT: legacy crossing localization at DT_SWITCH_DAYS.
+% TOLERANT: same-step BHP trial, rate ceiling remains enforced.
+% BHP_PRIORITY: hard minimum BHP, secondary rate target, same-step switching.
+% In BHP_PRIORITY, rate excess never forces LRAT or timestep reduction.
+CONTROL_SWITCH_MODE = 'BHP_PRIORITY';
+% Relative rate excess: 0.05 = 5%; in BHP_PRIORITY warning only;
+% in TOLERANT it is a rate ceiling; ignored in STRICT. Range [0,0.10].
+CONTROL_LRAT_TOL_REL = 0.05;
+% Relative return pressure margin (BHP_PRIORITY only), nonnegative.
+% 0.05: trial LRAT BHP must be strictly above 1.05*LIMIT_BHP_MIN.
+RETURN_BHP_MARGIN_REL = 0.05;
+RETURN_TO_LRAT = false;                         % Try returning from BHP to LRAT
+RETURN_MARGIN_BAR = 10;                         % Legacy STRICT/TOLERANT hysteresis [bar]; ignored in BHP_PRIORITY
+RETURN_CHECK_DAYS = 5;                          % At most one return attempt every N days
+
+CONTROL_WCUT_MAX = 0.98;                        % 0..1
+ACTION_WCUT = 'STOP';                           % 'STOP' or 'WARNING'
+CONTROL_GOR_MAX = Inf;                          % Surface gas/oil ratio; Inf disables
+ACTION_GOR = 'STOP';                            % 'STOP' or 'WARNING'
+CONTROL_QO_MIN = 2;                             % Oil rate, m3/day
+ACTION_QO = 'STOP';                             % 'STOP' or 'WARNING'
+
+RESTART = false ;                               % true = resume saved checkpoint
+AQUIFER_COUPLING = 'FULLY_IMPLICIT';            % pressure-dependent AD source
+AQ_ITER_MAX = 12;                               % maximum MRST solves per trial timestep
+AQ_ITER_RTOL = 1e-4;                            % relative influx-rate tolerance
+AQ_ITER_ATOL_M3D = 0.001;                       % absolute influx-rate tolerance (m3/day)
+AQ_ITER_RELAX = 0.5;                            % damped fixed point, (0,1]

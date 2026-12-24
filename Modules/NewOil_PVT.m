@@ -1,7 +1,9 @@
 % =========================================================================
 % STAGE 6: Create real MRST black-oil fluid/model from the Eclipse deck
 % =========================================================================
+if NewOil_DebugEnabled()
 fprintf('\n=== Stage 6: Real MRST Black-Oil model ===\n');
+end
 
 assert(exist('fluidInput','var')==1, 'Run NewOil_PVT_Tables.m first');
 run(fullfile(inputDir, 'NewOil_Initialization_Input.m'));
@@ -36,9 +38,13 @@ fluid = initDeckADIFluid(deckFluid, 'G', Gax, ...
                                                  'IMBNUM', ':', ...
                                                  'SURFNUM', ':'));
 
+if NewOil_DebugEnabled()
 fprintf('initDeckADIFluid completed from NewOil_Fluid_PVT.DATA.\n');
+end
 muCheck = fluid.muO(15347.2*1000,83.5271,false)/centi/poise;
+if NewOil_DebugEnabled()
 fprintf('PVT CHECK muO(Pb) = %.6f cP\n',muCheck);
+end
 assert(abs(muCheck-fluidInput.PVT6(end,5))<1e-3, 'PVT viscosity mismatch');
 
 % Create the actual three-phase black-oil model.
@@ -53,19 +59,36 @@ model = NewOil_FetkovichModel(Gax, rock, fluid, ...
 % Replace standard planar TPFA operators by our already validated exact
 % axisymmetric operators.
 model.operators = opExact;
+model.minimumPressure = 1*barsa;
 
+if NewOil_DebugEnabled()
 fprintf('GenericBlackOilModel created.\n');
+end
+if NewOil_DebugEnabled()
 fprintf('Water active : %d\n', model.water);
+end
+if NewOil_DebugEnabled()
 fprintf('Oil active   : %d\n', model.oil);
+end
+if NewOil_DebugEnabled()
 fprintf('Gas active   : %d\n', model.gas);
+end
+if NewOil_DebugEnabled()
 fprintf('Dissolved gas (disgas): %d\n', model.disgas);
+end
+if NewOil_DebugEnabled()
 fprintf('Vaporized oil (vapoil): %d\n', model.vapoil);
+end
 
 % Validate that the model retained the exact operators.
 assert(numel(model.operators.T) == numel(Tint));
 dTmodel = max(abs(model.operators.T - Tint));
+if NewOil_DebugEnabled()
 fprintf('Max |T_model-T_exact|          : %.12e\n', dTmodel);
+end
+if NewOil_DebugEnabled()
 fprintf('Model pore volume total        : %.12e m^3\n', sum(model.operators.pv));
+end
 assert(dTmodel < 1e-20);
 
 % Basic checks that the Eclipse PVT/relative-permeability functions exist.
@@ -77,9 +100,13 @@ for ii = 1:numel(neededFluidFields)
     nm = neededFluidFields{ii};
     assert(isfield(fluid, nm), ['Missing fluid field: ', nm]);
 end
+if NewOil_DebugEnabled()
 fprintf('Basic PVT/relperm function handles found (krOW + krOG).\n');
+end
 
+if NewOil_DebugEnabled()
 fprintf('Stage 6 Black-Oil model created successfully.\n');
+end
 
 
 % =========================================================================

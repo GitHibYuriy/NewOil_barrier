@@ -127,6 +127,9 @@ nextDt11=DTINIT_DAYS*day;
 if RESTART, nextDt11=DTMAX_DAYS*day; end
 
 nls11 = NonLinearSolver();
+run(fullfile(inputDir,'NewOil_Solver_Input.m'));
+nls11.LinearSolver = NewOil_CreateLinearSolver(LINEAR_SOLVER, AMGCL_TOLERANCE, ...
+    AMGCL_MAX_ITERATIONS, AMGCL_ILUT_P, AMGCL_ILUT_TAU, AMGCL_THREADS);
 nls11.maxTimestepCuts = 12;
 nls11.useRelaxation = true;
 nls11.useLinesearch = false;
@@ -519,6 +522,3 @@ fprintf('Results saved in: %s\n',RESULT_DIRECTORY);
 
 % ============================================================
 
-NewOil_BalanceReport(state11,modelProd,fluid,rock,state0,AQ_CT, ...
-    sum(qO11.*dtDone11/day),sum(qW11.*dtDone11/day), ...
-    sum(qG11.*dtDone11/day),t11/day,RESULT_DIRECTORY);

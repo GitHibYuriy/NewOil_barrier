@@ -1,0 +1,13 @@
+MODEL PARAMETERS
+Initial pressure (kPa): 28366.000000000
+Initial reference depth (m): 2701.560000000
+Oil-water contact OWC (m): 2671.560000000
+Bubble-point pressure (kPa): 15347.200000000
+Oil Bo at Pb (rm3/Sm3): 1.272800000
+Oil viscosity at Pb (cP): 4.087800000
+Solution GOR at Pb (Sm3/Sm3): 83.527100000
+Barrier enabled: 0
+Aquifer enabled: 0
+
+=== AQUIFER CHARACTERISTICS ===
+Aquifer status: 0

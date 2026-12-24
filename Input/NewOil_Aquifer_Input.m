@@ -25,13 +25,14 @@
 % thickness, permeability, viscosity, compressibility > 0.
 % ========================================================================
 
-ENABLE_AQUIFER = true;      % enable aquifer
-AQ_RATIO = 5.0;                    % outer/inner aquifer radius ratio
-AQ_ANGLE = 1.0;                    % angular scaling factor
-AQ_THICKNESS_M = 31.1;      % aquifer thickness
-AQ_POROSITY = 0.2;              % aquifer porosity
-AQ_PERMEABILITY_MD = 100; % aquifer permeability
-AQ_VISCOSITY_CP = 1.0;      % water viscosity
-AQ_COMPRESSIBILITY_PER_PA = 1.0e-9; % total compressibility
+ENABLE_AQUIFER = false                              % enable aquifer
+AQ_RATIO = 5.0;                                     % outer/inner aquifer radius ratio
+AQ_ANGLE = 1.0;                                     % angular scaling factor
+AQ_THICKNESS_M = 31.1;                              % aquifer thickness
+AQ_POROSITY = 0.2;                                  % aquifer porosity
+AQ_PERMEABILITY_MD = 100;                           % aquifer permeability
+AQ_VISCOSITY_CP = 1.0;                              % water viscosity
+AQ_COMPRESSIBILITY_PER_PA = 1.0e-9;                 % total compressibility
+
 assert(AQ_RATIO>1 && AQ_THICKNESS_M>0 && AQ_POROSITY>0 && AQ_POROSITY<=1);
 assert(AQ_PERMEABILITY_MD>0 && AQ_VISCOSITY_CP>0 && AQ_COMPRESSIBILITY_PER_PA>0);

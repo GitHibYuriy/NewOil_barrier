@@ -90,13 +90,19 @@ if BARRIER_ENABLED
 end
 rock.perm = [krCell, KV_MULTIPLIER*kzCell].*milli*darcy;
 % KJ is retained as input for a future 3D model; not used by this 2D grid.
+if NewOil_DebugEnabled()
 fprintf('Barrier enabled: %d; affected cells: %d\n', BARRIER_ENABLED, numel(barrierCells));
+end
 if BARRIER_ENABLED
+    if NewOil_DebugEnabled()
     fprintf('  I=%d:%d J=1 K=%d:%d; KI/KJ/KK=%.6g/%.6g/%.6g mD\n', ...
         BARRIER_I(1), BARRIER_I(2), BARRIER_K(1), BARRIER_K(2), ...
         BARRIER_KI_MD, BARRIER_KJ_MD, BARRIER_KK_MD);
+    end
 end
+if NewOil_DebugEnabled()
 fprintf('Vertical K multiplier: %.6g\n',KV_MULTIPLIER);
+end
 
 % Exact axisymmetric half-transmissibilities in radial and vertical directions.
 cf = Gax.cells.faces(:,1);
@@ -162,27 +168,67 @@ T12_model = Tface(f12);
 V1_exact = pi*(rEdge(2)^2-rEdge(1)^2)*dz(1);
 V1_model = Gax.cells.volumes(1);
 
+if NewOil_DebugEnabled()
 fprintf('\n=== NewOil radial-grid validation ===\n');
+end
+if NewOil_DebugEnabled()
 fprintf('Cells             : %d\n', Gax.cells.num);
+end
+if NewOil_DebugEnabled()
 fprintf('Grid              : %d radial x %d layers\n', Nr, Nz);
+end
+if NewOil_DebugEnabled()
 fprintf('Outer radius      : %.3f m\n', rEdge(end));
+end
+if NewOil_DebugEnabled()
 fprintf('Total volume      : %.6e m^3\n', sum(Gax.cells.volumes));
+end
+if NewOil_DebugEnabled()
 fprintf('\nCell 1 volume:\n');
+end
+if NewOil_DebugEnabled()
 fprintf('  model           : %.12e m^3\n', V1_model);
+end
+if NewOil_DebugEnabled()
 fprintf('  exact           : %.12e m^3\n', V1_exact);
+end
+if NewOil_DebugEnabled()
 fprintf('  relative error  : %.6e %%\n', 100*(V1_model/V1_exact-1));
+end
+if NewOil_DebugEnabled()
 fprintf('\nRadial connection cell 1 <-> cell 2:\n');
+end
+if NewOil_DebugEnabled()
 fprintf('  face number     : %d\n', f12);
+end
+if NewOil_DebugEnabled()
 fprintf('  r1 / rf / r2    : %.6f / %.6f / %.6f m\n', r1, rf12, r2);
+end
+if NewOil_DebugEnabled()
 fprintf('  T1 exact/model  : %.12e / %.12e\n', T1_exact, Th(ix12(1)));
+end
+if NewOil_DebugEnabled()
 fprintf('  T2 exact/model  : %.12e / %.12e\n', T2_exact, Th(ix12(2)));
+end
+if NewOil_DebugEnabled()
 fprintf('  T12 model       : %.12e\n', T12_model);
+end
+if NewOil_DebugEnabled()
 fprintf('  T12 exact       : %.12e\n', T12_exact);
+end
+if NewOil_DebugEnabled()
 fprintf('  relative error  : %.6e %%\n', 100*(T12_model/T12_exact-1));
+end
 % Validation of three characteristic vertical connections.
-pairs = [1 48; 1364 1411; 1374 1421];
+pairs = [
+    1,          1+Nr;
+    29*Nr+1,    30*Nr+1;
+    29*Nr+11,   30*Nr+11
+];
 pairNames = {'vertical pair 1', 'vertical pair 2', 'vertical pair 3'};
+if NewOil_DebugEnabled()
 fprintf('\nVertical transmissibility validation:\n');
+end
 for ip = 1:3
     ca=pairs(ip,1); cb=pairs(ip,2);
     fa=Gax.cells.faces(Gax.cells.facePos(ca):Gax.cells.facePos(ca+1)-1,1);
@@ -199,31 +245,65 @@ for ip = 1:3
     Tmodel=Tface(f);
     if Texact==0, relerr=double(Tmodel~=0)*Inf; if Tmodel==0, relerr=0; end
     else, relerr=abs(Tmodel-Texact)/Texact*100; end
+    if NewOil_DebugEnabled()
     fprintf('  %s, cells %d <-> %d:\n',pairNames{ip},ca,cb);
+    end
+    if NewOil_DebugEnabled()
     fprintf('    T model = %.12e\n',Tmodel);
+    end
+    if NewOil_DebugEnabled()
     fprintf('    T exact = %.12e\n',Texact);
+    end
+    if NewOil_DebugEnabled()
     fprintf('    relative error = %.6e %%\n',relerr);
+    end
 end
 
+if NewOil_DebugEnabled()
 fprintf('\nPermeability zones:\n');
+end
 
+if NewOil_DebugEnabled()
 fprintf('  Base radial Kr   : %.6g / %.6g mD (upper/lower)\n', KR_UPPER_MD, KR_LOWER_MD);
+end
+if NewOil_DebugEnabled()
 fprintf('  Base vertical Kz : %.6g / %.6g mD (upper/lower)\n', KV_MULTIPLIER*KZ_UPPER_MD, KV_MULTIPLIER*KZ_LOWER_MD);
+end
 
+if NewOil_DebugEnabled()
 fprintf('  Actual Kr min/max: %.6g / %.6g mD\n', min(rock.perm(:,1))/(milli*darcy), max(rock.perm(:,1))/(milli*darcy));
+end
+if NewOil_DebugEnabled()
 fprintf('  Actual Kz min/max: %.6g / %.6g mD\n', min(rock.perm(:,2))/(milli*darcy), max(rock.perm(:,2))/(milli*darcy));
+end
 
 if BARRIER_ENABLED
+    if NewOil_DebugEnabled()
     fprintf('\nBarrier permeability:\n');
+    end
+    if NewOil_DebugEnabled()
     fprintf('  Barrier cells    : %d\n', numel(barrierCells));
+    end
+    if NewOil_DebugEnabled()
     fprintf('  Barrier Kr       : %.6g mD\n', rock.perm(barrierCells(1),1)/(milli*darcy));
+    end
+    if NewOil_DebugEnabled()
     fprintf('  Barrier Kz       : %.6g mD\n', rock.perm(barrierCells(1),2)/(milli*darcy));
+    end
 end
 
+if NewOil_DebugEnabled()
 fprintf('\nDepth geometry:\n');
+end
+if NewOil_DebugEnabled()
 fprintf('  DTOP min/max    : %.2f / %.2f m\n', min(dtop), max(dtop));
+end
+if NewOil_DebugEnabled()
 fprintf('  Cell depth min  : %.2f m\n', min(cellDepth));
+end
+if NewOil_DebugEnabled()
 fprintf('  Cell depth max  : %.2f m\n', max(cellDepth));
+end
 
 % Visualization of the physical R-depth section.
 % [plots disabled] figure;
@@ -243,6 +323,8 @@ fprintf('  Cell depth max  : %.2f m\n', max(cellDepth));
 % [plots disabled] axis tight;
 % xlim disabled
 
+if NewOil_DebugEnabled()
 fprintf('\nStage 3 completed successfully.\n');
+end
 
 

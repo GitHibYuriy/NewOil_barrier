@@ -1,7 +1,9 @@
 %% =========================================================================
 % STAGE 9: Producer definition -- exact CMG completion WI, no production run
 % =========================================================================
+if NewOil_DebugEnabled()
 fprintf('\n=== Stage 9: Producer definition and WI conversion ===\n');
+end
 
 run(fullfile(inputDir, 'NewOil_Wells_Input.m'));
 assert(strcmpi(WELL_TYPE,'PRODUCER'), 'Current R-Z model supports one central producer');
@@ -57,24 +59,52 @@ assert(max(abs(W9.WI(:) - WIvec(:))) < max(1e-30, max(abs(WIvec))*1e-12));
 assert(abs(W9.refDepth - WELL_REF_DEPTH_M) < 1e-12);
 assert(max(abs(W9.dZ(:) - (cellDepth(perfCells)-WELL_REF_DEPTH_M))) < 1e-10);
 
+if NewOil_DebugEnabled()
 fprintf('Number of completions           : %d\n', numel(W9.cells));
+end
+if NewOil_DebugEnabled()
 fprintf('First / last completion cell    : %d / %d\n', W9.cells(1), W9.cells(end));
+end
+if NewOil_DebugEnabled()
 fprintf('First / last layer K            : %d / %d\n', perfK(1), perfK(end));
+end
+if NewOil_DebugEnabled()
 fprintf('WI per completion (min/max)    : %.6f / %.6f mD*m\n', min(WIvec)/(milli*darcy*meter), max(WIvec)/(milli*darcy*meter));
+end
+if NewOil_DebugEnabled()
 fprintf('MRST WI per completion          : %.12e m^3\n', W9.WI(1));
+end
+if NewOil_DebugEnabled()
 fprintf('Well radius                     : %.6f m\n', W9.r(1));
+end
+if NewOil_DebugEnabled()
 fprintf('BHP reference depth             : %.6f m\n', W9.refDepth);
+end
+if NewOil_DebugEnabled()
 fprintf('Test control                    : BHP = %.6f bar\n', W9.val/barsa);
+end
+if NewOil_DebugEnabled()
 fprintf('Well sign                       : %d (producer)\n', W9.sign);
+end
+if NewOil_DebugEnabled()
 fprintf('dZ range relative to 2700 m     : %.6f ... %.6f m\n', min(W9.dZ), max(W9.dZ));
+end
 
+if NewOil_DebugEnabled()
 fprintf('\nCompletion depths and WI:\n');
+end
+if NewOil_DebugEnabled()
 fprintf('  K    Cell      Depth_m        dZ_m          WI_mD_m\n');
+end
 for n = 1:numel(perfCells)
+    if NewOil_DebugEnabled()
     fprintf('%3d  %6d   %11.4f   %10.4f      %10.4f\n', ...
         perfK(n), perfCells(n), cellDepth(perfCells(n)), W9.dZ(n), ...
         W9.WI(n)/(milli*darcy*meter));
+    end
 end
-
-fprintf('Stage 9 producer definition completed successfully.\n');
+if NewOil_DebugEnabled()
+fprintf('dZ range relative to %.2f m : %.6f ... %.6f m\n', ...
+    W9.refDepth, min(W9.dZ), max(W9.dZ));
+end
 

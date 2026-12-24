@@ -67,8 +67,10 @@ assert(max(abs(fluidInput.PVT6(end,[3,5])-fluidInput.PVTO_UNSAT(1,2:3)))<1e-7, .
 % Single-source PVT: PVTO_UNSAT is taken verbatim from the user file.
 % The former NewOil_Fluids_Input.m override was removed.
 % No interpolation or overwrite of user-entered PVTO_UNSAT is performed here.
+if NewOil_DebugEnabled()
 fprintf('Stage 4: PVTO_UNSAT from user input: %d rows; upper P=%.2f kPa\n', ...
         size(fluidInput.PVTO_UNSAT,1),fluidInput.PVTO_UNSAT(end,1));
+end
 rhoSurface=fluidInput.DENSITY;
 pvtw=[fluidInput.PVTW(1)/100,fluidInput.PVTW(2),fluidInput.PVTW(3)*100, ...
       fluidInput.PVTW(4),fluidInput.PVTW(5)*100];
@@ -76,5 +78,7 @@ pvto_sat=fluidInput.PVT6(:,[2,1,3,5]); pvto_sat(:,2)=pvto_sat(:,2)/100;
 pvto_unsat=fluidInput.PVTO_UNSAT; pvto_unsat(:,1)=pvto_unsat(:,1)/100;
 pvdg=fluidInput.PVT6(:,[1,4,6]); pvdg(:,1)=pvdg(:,1)/100;
 swof=fluidInput.SWOF; sgof=fluidInput.SGOF;
+if NewOil_DebugEnabled()
 fprintf('Stage 4: fluid data read: %s; Pb=%.4f bar, muO(Pb)=%.5f cP\n', ...
         pvtSourceFile, pvto_sat(end,2), pvto_sat(end,4));
+end

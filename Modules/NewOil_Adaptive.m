@@ -1,19 +1,49 @@
 % v29 validated controller: unchanged if WELL_SCHEDULE_ENABLED is false.
 run(fullfile(inputDir,'NewOil_Schedule_Mode_Input.m'));
 if WELL_SCHEDULE_ENABLED
+    warning('L07 is not implemented in the scheduled controller; using original scheduled policy.');
     run(fullfile(rootDir,'Modules','NewOil_Adaptive_Scheduled.m'));
 else
 %% =========================================================================
 % STAGE 11C: CMG-like OPERATE / LIMIT / CONTROL + LRAT RAMP
 % =========================================================================
-% Control configuration. No BHP minimum switch for CMG comparison.
+% v32.1: verify LRAT on short step before switching to BHP.
 % OPERATE = requested initial control; LIMIT = admissible conditions;
 % CONTROL = event that stops or changes operation.
 %
 % Scheduling: edit Input/NewOil_ReportCalendar.csv; numerics in Input/NewOil_Numerics_Input.m.
 run(fullfile(rootDir,'Modules','NewOil_Calendar.m'));
+% Defaults for older numerics input files.
+if ~exist('DTCUT_FIRST','var'), DTCUT_FIRST=0.80; end
+if ~exist('DTCUT_NEXT','var'), DTCUT_NEXT=0.50; end
+assert(isscalar(DTCUT_FIRST) && isfinite(DTCUT_FIRST) && DTCUT_FIRST>0 && DTCUT_FIRST<1, 'Bad DTCUT_FIRST');
+assert(isscalar(DTCUT_NEXT) && isfinite(DTCUT_NEXT) && DTCUT_NEXT>0 && DTCUT_NEXT<1, 'Bad DTCUT_NEXT');
+fprintf('Adaptive cut factors: first=%.3f, subsequent=%.3f\n',DTCUT_FIRST,DTCUT_NEXT);
 % Experiment: override the calendar's maximum step; preserve other controls.
 run(fullfile(inputDir,'NewOil_Controls_Input.m'));
+run(fullfile(inputDir,'NewOil_Solver_Input.m'));
+if ~exist('CONTROL_SWITCH_MODE','var'), CONTROL_SWITCH_MODE='STRICT'; end
+if ~exist('CONTROL_LRAT_TOL_REL','var'), CONTROL_LRAT_TOL_REL=0; end
+assert(any(strcmpi(CONTROL_SWITCH_MODE,{'STRICT','TOLERANT','BHP_PRIORITY'})), 'Invalid CONTROL_SWITCH_MODE');
+assert(isscalar(CONTROL_LRAT_TOL_REL) && isfinite(CONTROL_LRAT_TOL_REL) && CONTROL_LRAT_TOL_REL>=0 && CONTROL_LRAT_TOL_REL<=0.10, 'Invalid CONTROL_LRAT_TOL_REL');
+bhpPriority11=strcmpi(CONTROL_SWITCH_MODE,'BHP_PRIORITY');
+tolerantSwitch11=strcmpi(CONTROL_SWITCH_MODE,'TOLERANT');
+sameStepSwitch11=tolerantSwitch11 || bhpPriority11;
+if ~exist('RETURN_BHP_MARGIN_REL','var'), RETURN_BHP_MARGIN_REL=0.05; end
+assert(isscalar(RETURN_BHP_MARGIN_REL) && isfinite(RETURN_BHP_MARGIN_REL) && RETURN_BHP_MARGIN_REL>=0, 'Invalid RETURN_BHP_MARGIN_REL');
+if bhpPriority11
+    assert(ENABLE_BHP_SWITCH, 'BHP_PRIORITY requires ENABLE_BHP_SWITCH=true');
+    assert(RETURN_CHECK_DAYS>0, 'RETURN_CHECK_DAYS must be positive');
+end
+rateLimitBHP11=LIMIT_LRAT_MAX;
+if tolerantSwitch11, rateLimitBHP11=LIMIT_LRAT_MAX*(1+CONTROL_LRAT_TOL_REL); end
+if bhpPriority11
+    fprintf('BHP_PRIORITY | minimum BHP %.6f bar | return above %.6f bar | rate warning above %.6f m3/day\n', ...
+        LIMIT_BHP_MIN,LIMIT_BHP_MIN*(1+RETURN_BHP_MARGIN_REL),LIMIT_LRAT_MAX*(1+CONTROL_LRAT_TOL_REL));
+else
+    fprintf('Control switch mode: %s | BHP-mode rate ceiling: %.6f m3/day\n',CONTROL_SWITCH_MODE,rateLimitBHP11);
+end
+fprintf('BHP switch enabled: %d | DT_SWITCH = %.6f d\n',ENABLE_BHP_SWITCH,DT_SWITCH_DAYS);
 % =========================================================================
 % END USER SETTINGS. No edits are required below this line.
 % =========================================================================
@@ -24,6 +54,11 @@ assert(strcmpi(AQUIFER_COUPLING, 'FULLY_IMPLICIT'), 'Invalid AQUIFER_COUPLING');
 assert(AQ_ITER_MAX>=2 && AQ_ITER_RTOL>0 && AQ_ITER_ATOL_M3D>0);
 assert(AQ_ITER_RELAX>0 && AQ_ITER_RELAX<=1);
 
+if ~exist('CONTROL_QO_MIN','var'), CONTROL_QO_MIN=0; end
+if ~exist('ACTION_QO','var'), ACTION_QO='STOP'; end
+assert(isscalar(CONTROL_QO_MIN) && isfinite(CONTROL_QO_MIN) && CONTROL_QO_MIN>=0, 'Bad CONTROL_QO_MIN');
+assert(any(strcmpi(ACTION_QO, {'STOP','WARNING'})), 'Bad ACTION_QO');
+fprintf('Oil rate minimum: %.6f m3/day | Action: %s\n',CONTROL_QO_MIN,ACTION_QO);
 assert(any(strcmpi(ACTION_WCUT, {'STOP','WARNING'})), 'Bad ACTION_WCUT');
 assert(any(strcmpi(ACTION_GOR, {'STOP','WARNING'})), 'Bad ACTION_GOR');
 assert(SIMULATION_DAYS > 0 && TIMESTEP_DAYS > 0);
@@ -53,6 +88,11 @@ modelProd.operators = opEq;
 modelProd.minimumPressure = 1*barsa;
 W11base = W9;
 tEnd11 = SIMULATION_DAYS*day;
+if NEWOIL_TEST_DAYS > 0
+    assert(~RESTART, 'Diagnostic test requires RESTART=false');
+    tEnd11 = min(tEnd11, NEWOIL_TEST_DAYS*day);
+end
+fprintf('Effective simulation limit: %.6f days\n', tEnd11/day);
 dtNom11 = TIMESTEP_DAYS*day;
 if ~exist('RESULT_DIRECTORY','var') || isempty(RESULT_DIRECTORY)
     RESULT_DIRECTORY = NewOil_SelectResultsDir(fullfile(rootDir,'Results'));
@@ -73,9 +113,23 @@ config11 = struct('aquiferEnabled',AQ_CT.enabled,'version',280,'OPERATE',OPERATE
     'ENABLE_BHP_SWITCH',ENABLE_BHP_SWITCH,'RETURN_TO_LRAT',RETURN_TO_LRAT,'RETURN_MARGIN_BAR',RETURN_MARGIN_BAR, ...
     'RETURN_CHECK_DAYS',RETURN_CHECK_DAYS,'CONTROL_WCUT_MAX',CONTROL_WCUT_MAX, ...
     'CONTROL_GOR_MAX',CONTROL_GOR_MAX,'ACTION_WCUT',ACTION_WCUT, ...
-    'ACTION_GOR',ACTION_GOR,'wellCells',W11base.cells, ...
+    'ACTION_GOR',ACTION_GOR,'CONTROL_QO_MIN',CONTROL_QO_MIN,'ACTION_QO',ACTION_QO,'wellCells',W11base.cells, ...
     'wellWI',W11base.WI,'numCells',Gax.cells.num);
+if tolerantSwitch11
+    config11.CONTROL_SWITCH_MODE='TOLERANT';
+    config11.CONTROL_LRAT_TOL_REL=CONTROL_LRAT_TOL_REL;
+end
 
+if bhpPriority11
+    config11.CONTROL_SWITCH_MODE='BHP_PRIORITY';
+    config11.CONTROL_LRAT_TOL_REL=CONTROL_LRAT_TOL_REL;
+    config11.RETURN_BHP_MARGIN_REL=RETURN_BHP_MARGIN_REL;
+end
+
+if L07_ENABLED
+    config11.L07_ENABLED=L07_ENABLED;
+    config11.L07_EXCEPTION_CUT=L07_EXCEPTION_CUT;
+end
 state11 = state0; t11 = 0; completed11 = false;
 aqInflux11 = zeros(0,1); aqCum11 = zeros(0,1);
 activeMode11 = initialMode11;
@@ -117,17 +171,95 @@ end
 % All saved steps represent accepted states only.
 completed11=false;
 stopReason11='calendar STOP date reached';
+if NEWOIL_TEST_DAYS > 0 && tEnd11/day == NEWOIL_TEST_DAYS
+    stopReason11='diagnostic time limit reached';
+end
 reportFile11=fullfile(RESULT_DIRECTORY,'monthly_reports_v27.csv');
 rejectedSteps11=0; acceptedSteps11=0;
 solverCalls11=0; stepWall11=zeros(0,1);
 simTimer11=tic;
+if ~exist('NEWTON_DIAGNOSTICS','var'), NEWTON_DIAGNOSTICS=true; end
+if NEWTON_DIAGNOSTICS
+    diagDir11=tempname(RESULT_DIRECTORY);
+    mkdir(diagDir11);
+    fprintf('Newton diagnostics: %s\n',diagDir11);
+end
+% Wall-clock instrumentation only (seconds).
+acceptedSolveSec11=0; rejectedSolveSec11=0;
+checkpointSec11=0; csvSec11=0;
+acceptedCalls11=0; rejectedCalls11=0;
+checkpointCount11=0; csvCount11=0;
+l07Count11=0; l07Seconds11=0; l07Recovered11=0;
+l07Path11=fullfile(RESULT_DIRECTORY,'L07_Exceptions.csv');
+if L07_ENABLED
+    fidL07=fopen(l07Path11,'w'); assert(fidL07>=0,'Cannot create L07 log');
+    fprintf(fidL07,'Call,Time_d,DT_d,Seconds,Event,Message\n'); fclose(fidL07);
+end
+fprintf('L07 recovery=%d | exception cut=%.6g | minimum=%.6g d\n',L07_ENABLED,L07_EXCEPTION_CUT,DTMIN_DAYS);
+growthStreak11=0;
+moderateStreak11=0; moderatePrev11=NaN; moderateCount11=0;
+growthCfg11=struct('easy',DT_EASY_ITER,'hard',DT_HARD_ITER, ...
+    'thresholds',DT_GROWTH_STREAK,'factors',DT_GROWTH_FACTORS, ...
+    'maxFactor',DT_GROWTH_MAX,'retryFactor',DT_AFTER_RETRY, ...
+    'hardFactor',DT_HARD_FACTOR,'fixed',DT_NORMAL_GROWTH, ...
+    'moderateFactor',DT_MODERATE_FACTOR,'moderateThreshold',DT_MODERATE_STREAK);
+fprintf('Timestep growth mode: %s | profile: %s\n',DT_GROWTH_MODE,TIMESTEP_GROWTH_MODE);
+fprintf('Growth factors: %s | normal: %.2f\n',mat2str(DT_GROWTH_FACTORS),DT_NORMAL_GROWTH);
+fprintf('Moderate growth: factor %.2f | streak %d\n',DT_MODERATE_FACTOR,DT_MODERATE_STREAK);
+growthPath11=fullfile(RESULT_DIRECTORY,'Timestep_Growth.csv');
+if DT_GROWTH_DIAGNOSTICS
+    fidGrowth11=fopen(growthPath11,'w'); assert(fidGrowth11>=0);
+    fprintf(fidGrowth11,'Call,Time_d,DT_Accepted_d,NewtonIterations,EasyStepStreak,PolicyFactor,DT_Next_d,GrowthReason,Cuts,Calls,ModerateDecisionCount,ModerateStepStreak\n');
+    fclose(fidGrowth11);
+end
 nextDt11=DTINIT_DAYS*day;
 if RESTART, nextDt11=DTMAX_DAYS*day; end
 
-nls11 = NonLinearSolver();
-nls11.maxTimestepCuts = 12;
-nls11.useRelaxation = true;
-nls11.useLinesearch = false;
+cutPath11=fullfile(RESULT_DIRECTORY,'Timestep_Cut.csv');
+if DT_CUT_DIAGNOSTICS
+    fid=fopen(cutPath11,'w'); assert(fid>=0);
+    fprintf(fid,'Call,Time_d,DT_Trial_d,Cut,ResidualAmplification,FailedMinistep,Factor,DT_Next_d,Reason\n'); fclose(fid);
+end
+gasPath11=fullfile(RESULT_DIRECTORY,'Gas_Phase.csv');
+if GAS_PHASE_DIAGNOSTICS
+    fid=fopen(gasPath11,'w'); assert(fid>=0);
+    fprintf(fid,'Call,Time_d,Pmin_bar,Sg_max,Sg_mean,GasCells,GasCells_New,GasCells_Lost,FreeGasVolume_rm3\n'); fclose(fid);
+    gasMask11=NewOil_GasDiagnostics(gasPath11,0,t11/day,state11,modelProd,GAS_PHASE_SG_TOL,[]);
+end
+fprintf('Timestep cut mode: %s\n',DT_CUT_MODE);
+if NEWTON_LIVE_DIAGNOSTICS
+    if ~NEWTON_DIAGNOSTICS
+        diagDir11=tempname(RESULT_DIRECTORY);
+        mkdir(diagDir11);
+        fprintf('Newton diagnostics: %s\n',diagDir11);
+    end
+    nls11 = NewOil_NonLinearSolver();
+    nls11.logFile = fullfile(diagDir11,'Newton_Live.csv');
+    nls11.initializeLog();
+    nls11.earlyCutEnabled = EARLY_CUT_ENABLED;
+    nls11.earlyCutMinIter = EARLY_CUT_MIN_ITER;
+    nls11.earlyCutBadCount = EARLY_CUT_BAD_COUNT;
+    nls11.earlyCutWindow = EARLY_CUT_WINDOW;
+    nls11.earlyCutLateIter = EARLY_CUT_LATE_ITER;
+    nls11.earlyCutLateBadCount = EARLY_CUT_LATE_BAD_COUNT;
+    fprintf('Early Cut enabled: %d\n', nls11.earlyCutEnabled);
+else
+    assert(~EARLY_CUT_ENABLED, 'Early Cut requires NEWTON_LIVE_DIAGNOSTICS');
+    nls11 = NonLinearSolver();
+end
+nls11.LinearSolver = NewOil_CreateLinearSolver(LINEAR_SOLVER, AMGCL_TOLERANCE, ...
+    AMGCL_MAX_ITERATIONS, AMGCL_ILUT_P, AMGCL_ILUT_TAU, AMGCL_THREADS);
+nls11.maxIterations = SOLVER_MAX_ITERATIONS;
+nls11.maxTimestepCuts = SOLVER_MAX_TIMESTEP_CUTS;
+nls11.useRelaxation = SOLVER_RELAXATION;
+nls11.useLinesearch = SOLVER_LINESEARCH;
+if SOLVER_LIMIT_UPDATES
+    modelProd.dpMaxRel = SOLVER_DP_MAX_REL;
+    modelProd.drsMaxRel = SOLVER_DRS_MAX_REL;
+    modelProd.dsMaxAbs = SOLVER_DS_MAX_ABS;
+end
+fprintf('Solver: iterations=%d, internal cuts=%d, update limits=%d\n', ...
+    nls11.maxIterations,nls11.maxTimestepCuts,SOLVER_LIMIT_UPDATES);
 
 % Dates are exact integration targets; no interpolation of reservoir states.
 while t11 < tEnd11-1e-7 && ~completed11
@@ -163,19 +295,26 @@ while t11 < tEnd11-1e-7 && ~completed11
         end
     end
     % Retry failures from the same accepted state. All updates happen after success.
+    growthStartMode11=activeMode11;
+    growthStartCalls11=solverCalls11;
     success11=false;
-    for cut11=0:MAX_STEP_CUTS
+    cut11=0; ordinaryCuts11=0; l07Pending11=false;
+    while ordinaryCuts11<=MAX_STEP_CUTS
         modeBefore11=activeMode11;
         returnBefore11=nextReturnCheck11;
+        trialSolveSec11=0; trialCalls11=0;
+        lastSolveSec11=0; solverTimerActive11=false;
+        solverReturned11=false;
         try
         % Never modify state11/t11 until a candidate is accepted.
         chosenMode11 = activeMode11;
         tryReturn11 = strcmp(activeMode11,'bhp') && RETURN_TO_LRAT && ...
             (t11/day + 1e-9 >= nextReturnCheck11);
         if tryReturn11, chosenMode11 = 'lrat'; end
+        if tryReturn11 && ~sameStepSwitch11, dti11=min(dti11,DT_SWITCH_DAYS*day); end
         accepted11 = false;
         stepEvent11 = 'NONE';
-        for attempt11 = 1:2
+        for attempt11 = 1:4
             W11 = W11base;
             W11.type = chosenMode11;
             W11.lims = struct(); % explicit validation, not implicit MRST switching
@@ -203,9 +342,54 @@ while t11 < tEnd11-1e-7 && ~completed11
             modelProd.aquifer = AQ_CT;
             modelProd.aquiferDt = dti11;
             solverCalls11=solverCalls11+1;
-            [wsStep11,stStep11] = simulateScheduleAD(state11,modelProd,scheduleStep11, ...
+            trialCalls11=trialCalls11+1;
+            if NEWTON_LIVE_DIAGNOSTICS
+                nls11.callId=solverCalls11;
+                nls11.startDay=t11/day;
+                nls11.ministepId=0;
+                nls11.residualAmplification=NaN;
+                nls11.failedMinistep=false;
+            end
+            try % A failed optional LRAT return must not force a timestep cut.
+            solverReturned11=false;
+            solverTimer11=tic;
+            solverTimerActive11=true;
+            [wsStep11,stStep11,reportStep11] = simulateScheduleAD(state11,modelProd,scheduleStep11, ...
                 'NonLinearSolver',nls11);
-            assert(~isempty(wsStep11) && ~isempty(stStep11),'MRST returned no solution');
+            solverReturned11=true;
+            lastSolveSec11=toc(solverTimer11);
+            solverTimerActive11=false;
+            trialSolveSec11=trialSolveSec11+lastSolveSec11;
+            if NEWTON_DIAGNOSTICS
+                NewOil_NewtonDiagnostics(diagDir11,solverCalls11,t11/day,dti11/day,cut11,attempt11,chosenMode11,lastSolveSec11,reportStep11,'RETURNED','');
+            end
+            assert(~isempty(wsStep11) && ~isempty(stStep11) && ...
+                ~isempty(wsStep11{end}) && ~isempty(stStep11{end}), 'MRST returned no solution');
+            if isfield(reportStep11,'Converged')
+                assert(all(reportStep11.Converged(:)), 'MRST step did not converge');
+            end
+            catch returnErr11
+                % L07 takes precedence over optional return to LRAT.
+                if L07_ENABLED && solverTimerActive11 && NewOil_IsRecoverableException(returnErr11)
+                    rethrow(returnErr11);
+                end
+                if ~(bhpPriority11 && tryReturn11), rethrow(returnErr11); end
+                if solverTimerActive11
+                    failedSolveSec11=toc(solverTimer11);
+                    trialSolveSec11=trialSolveSec11+failedSolveSec11;
+                    solverTimerActive11=false;
+                    if NEWTON_DIAGNOSTICS
+                        NewOil_NewtonDiagnostics(diagDir11,solverCalls11,t11/day,dti11/day,cut11,attempt11,chosenMode11,failedSolveSec11,[],'EXCEPTION',returnErr11.message);
+                    end
+                end
+                if NEWTON_DIAGNOSTICS
+                    NewOil_NewtonOutcome(diagDir11,solverCalls11,'CONTROL_REJECTED',returnErr11.message);
+                end
+                fprintf('RETURN LRAT FAILED | retain BHP at same dt: %s\n',returnErr11.message);
+                chosenMode11='bhp'; tryReturn11=false;
+                nextReturnCheck11=(t11+dti11)/day+RETURN_CHECK_DAYS;
+                continue;
+            end
             ws11 = wsStep11{end}(1);
             trialState11 = stStep11{end};
             % Reconstruct accepted implicit source from end-step pressure.
@@ -225,21 +409,67 @@ while t11 < tEnd11-1e-7 && ~completed11
             if strcmp(chosenMode11,'lrat')
                 threshold11 = LIMIT_BHP_MIN;
                 if tryReturn11, threshold11 = LIMIT_BHP_MIN + RETURN_MARGIN_BAR; end
-                if ENABLE_BHP_SWITCH && trialBHP11 < threshold11 - 1e-5
-                    % Discard trial; recalculate the SAME step with BHP.
+                if bhpPriority11
+                    if tryReturn11
+                        threshold11=LIMIT_BHP_MIN*(1+RETURN_BHP_MARGIN_REL);
+                        rejectLRAT11=~isfinite(trialBHP11) || trialBHP11<=threshold11;
+                    else
+                        rejectLRAT11=~isfinite(trialBHP11) || trialBHP11<LIMIT_BHP_MIN;
+                    end
+                else
+                    rejectLRAT11=ENABLE_BHP_SWITCH && trialBHP11<threshold11-1e-5;
+                end
+                if rejectLRAT11
+                    if NEWTON_DIAGNOSTICS
+                        NewOil_NewtonOutcome(diagDir11,solverCalls11,'CONTROL_REJECTED','Well control limit');
+                    end
+                    % First locate the control crossing on the short step.
+                    % Both trials start from the same accepted state.
+                    fprintf('LRAT REJECT at %.6f d | dt=%.6f d | BHP=%.8f bar | QL=%.8f m3/d\n', ...
+                        t11/day,dti11/day,trialBHP11,ql11);
+                    if ~sameStepSwitch11 && ~tryReturn11 && dti11 > DT_SWITCH_DAYS*day*(1+1e-8)
+                        dti11=min(dti11,DT_SWITCH_DAYS*day);
+                        fprintf('CONTROL RETRY LRAT at %.6f d | dt=%.6f d\n',t11/day,dti11/day);
+                        continue;
+                    end
                     stepEvent11 = 'LRAT_REJECTED_BHP_LIMIT';
                     chosenMode11 = 'bhp';
+                    if ~sameStepSwitch11, dti11=min(dti11,DT_SWITCH_DAYS*day); end
+                    fprintf('CONTROL TRIAL LRAT -> BHP at %.6f d | dt=%.6f d\n',t11/day,dti11/day);
                     tryReturn11 = false;
                     nextReturnCheck11 = t11/day + RETURN_CHECK_DAYS;
+                    if bhpPriority11, nextReturnCheck11=(t11+dti11)/day+RETURN_CHECK_DAYS; end
                     continue;
                 end
             end
-            if strcmp(chosenMode11,'bhp') && ql11 > LIMIT_LRAT_MAX + 1e-5
+            if attempt11 > 1 || ~strcmp(chosenMode11,activeMode11)
+                fprintf('CONTROL RESULT %s | t=%.6f d | dt=%.6f d | BHP=%.8f bar | QL=%.8f m3/d\n', ...
+                    upper(chosenMode11),t11/day,dti11/day,trialBHP11,ql11);
+            end
+            if ~bhpPriority11 && strcmp(chosenMode11,'bhp') && ql11 > rateLimitBHP11 + 1e-5
+                    if NEWTON_DIAGNOSTICS
+                        NewOil_NewtonOutcome(diagDir11,solverCalls11,'CONTROL_REJECTED','Well control limit');
+                    end
                 % BHP alone would exceed rate limit: use LRAT max and verify BHP.
                 % If impossible to meet both, stop rather than accept a violation.
+                if tolerantSwitch11 && attempt11 > 1
+                    error('CONTROL: BHP trial exceeds tolerant rate ceiling; reduce timestep');
+                end
                 chosenMode11 = 'lrat';
+                if ~sameStepSwitch11, dti11=min(dti11,DT_SWITCH_DAYS*day); end
                 stepEvent11 = 'BHP_REJECTED_LRAT_LIMIT';
                 continue;
+            end
+            if tolerantSwitch11 && strcmp(chosenMode11,'bhp') && ql11 > LIMIT_LRAT_MAX + 1e-5
+                fprintf('CONTROL TOLERANCE ACCEPT | t=%.6f d | dt=%.6f d | BHP=%.8f bar | QL=%.8f m3/d\n', ...
+                    t11/day,dti11/day,trialBHP11,ql11);
+            end
+            if bhpPriority11 && strcmp(chosenMode11,'bhp')
+                % Numerical tolerance only, not a technological pressure margin.
+                assert(isfinite(trialBHP11) && trialBHP11>=LIMIT_BHP_MIN-1e-5, 'CONTROL: BHP below minimum');
+                if ql11>LIMIT_LRAT_MAX*(1+CONTROL_LRAT_TOL_REL)
+                    fprintf('CONTROL RATE WARNING | t=%.6f d | BHP=%.8f bar | QL=%.8f m3/d\n',t11/day,trialBHP11,ql11);
+                end
             end
             accepted11 = true;
             break;
@@ -250,6 +480,7 @@ while t11 < tEnd11-1e-7 && ~completed11
         if strcmp(activeMode11,'lrat') && strcmp(chosenMode11,'bhp')
             stepEvent11 = 'SWITCH_LRAT_TO_BHP';
             nextReturnCheck11 = t11/day + RETURN_CHECK_DAYS;
+            if bhpPriority11, nextReturnCheck11=(t11+dti11)/day+RETURN_CHECK_DAYS; end
         elseif strcmp(activeMode11,'bhp') && strcmp(chosenMode11,'lrat')
             stepEvent11 = 'SWITCH_BHP_TO_LRAT';
         end
@@ -292,6 +523,22 @@ while t11 < tEnd11-1e-7 && ~completed11
                 stopReason11 = sprintf('GOR %.6f >= %.6f',g11,CONTROL_GOR_MAX);
             end
         end
+        if CONTROL_QO_MIN > 0 && qo11 <= CONTROL_QO_MIN
+            qoReason11 = sprintf('QO_MIN: Qo %.6f <= %.6f m3/day',qo11,CONTROL_QO_MIN);
+            if strcmpi(ACTION_QO,'STOP')
+                if completed11
+                    stopReason11 = [stopReason11, '; ', qoReason11];
+                else
+                    stopReason11 = qoReason11;
+                end
+                completed11 = true;
+                stepEvent11 = 'QO_MIN_LIMIT';
+                fprintf('STOP at %.6f d: %s\n',t11/day,qoReason11);
+            else
+                warning('%s at %.6f d',qoReason11,t11/day);
+                if ~completed11, stepEvent11 = 'QO_MIN_LIMIT'; end
+            end
+        end
         if t11 >= tEnd11, completed11 = true; end
         time11(end+1,1) = t11/day; dtDone11(end+1,1) = dti11;
         qO11(end+1,1) = qo11; qW11(end+1,1) = qw11; qG11(end+1,1) = qg11;
@@ -299,25 +546,87 @@ while t11 < tEnd11-1e-7 && ~completed11
         mode11{end+1,1} = activeMode11; event11{end+1,1} = stepEvent11;
     
     
+            if NEWTON_DIAGNOSTICS
+                NewOil_NewtonOutcome(diagDir11,solverCalls11,'ACCEPTED','');
+            end
+            acceptedSolveSec11=acceptedSolveSec11+lastSolveSec11;
+            acceptedCalls11=acceptedCalls11+1;
+            rejectedSolveSec11=rejectedSolveSec11+trialSolveSec11-lastSolveSec11;
+            rejectedCalls11=rejectedCalls11+trialCalls11-1;
             success11=true;
             break;
         catch err11
+            l07Exception11=L07_ENABLED && solverTimerActive11 && NewOil_IsRecoverableException(err11);
+            if solverTimerActive11
+                failedSolveSec11=toc(solverTimer11);
+                trialSolveSec11=trialSolveSec11+failedSolveSec11;
+                if NEWTON_DIAGNOSTICS
+                    NewOil_NewtonDiagnostics(diagDir11,solverCalls11,t11/day,dti11/day,cut11,attempt11,chosenMode11,failedSolveSec11,[],'EXCEPTION',err11.message);
+                end
+                solverTimerActive11=false;
+            end
+            rejectedSolveSec11=rejectedSolveSec11+trialSolveSec11;
+            rejectedCalls11=rejectedCalls11+trialCalls11;
             activeMode11=modeBefore11;
             nextReturnCheck11=returnBefore11;
             rejectedSteps11=rejectedSteps11+1;
-            if dti11/2 < DTMIN_DAYS*day && dti11 > DTMIN_DAYS*day*(1+1e-8)
-                dti11=DTMIN_DAYS*day;
-            elseif dti11 <= DTMIN_DAYS*day*(1+1e-8)
-                rethrow(err11);
-            else
-                dti11=dti11/2;
+            if NEWTON_DIAGNOSTICS && trialCalls11>0
+                NewOil_NewtonOutcome(diagDir11,solverCalls11,'REJECTED',err11.message);
             end
-            fprintf('RETRY at %.4f d: dt=%.5f d (%s)\n',t11/day,dti11/day,err11.message);
+            amp11=NaN; failedNL11=false;
+            if NEWTON_LIVE_DIAGNOSTICS && trialCalls11>0
+                amp11=nls11.residualAmplification;
+                failedNL11=nls11.failedMinistep && (~solverReturned11 || ...
+                    strcmp(err11.message,'MRST step did not converge') || strcmp(err11.message,'MRST returned no solution'));
+            end
+            [cutFactor11,cutReason11]=NewOil_TimestepCut(DT_CUT_MODE,cut11,amp11,failedNL11, ...
+                DTCUT_FIRST,DTCUT_NEXT,DT_CUT_RESIDUAL_THRESHOLDS,DT_CUT_FIRST_FACTORS,DT_CUT_RETRY_FACTORS);
+            if l07Exception11
+                cutFactor11=L07_EXCEPTION_CUT; cutReason11='NUMERICAL_EXCEPTION';
+                l07Pending11=true; l07Count11=l07Count11+1;
+                l07Seconds11=l07Seconds11+failedSolveSec11;
+                NewOil_L07Log(l07Path11,solverCalls11,t11/day,dti11/day,failedSolveSec11,'EXCEPTION',err11.message);
+                fprintf('L07 EXCEPTION | t=%.12g d | dt=%.12g d | %s\n',t11/day,dti11/day,err11.message);
+            else
+                ordinaryCuts11=ordinaryCuts11+1;
+            end
+            oldDt11 = dti11;
+            if dti11 <= DTMIN_DAYS*day*(1+1e-8)
+                rethrow(err11);
+            end
+            dti11 = max(DTMIN_DAYS*day, oldDt11*cutFactor11);
+            if DT_CUT_DIAGNOSTICS
+                fid=fopen(cutPath11,'a');
+                if fid>=0
+                    fprintf(fid,'%d,%.12g,%.12g,%d,%g,%d,%.8g,%.12g,%s\n',solverCalls11,t11/day,oldDt11/day,cut11+1,amp11,failedNL11,cutFactor11,dti11/day,cutReason11); fclose(fid);
+                end
+            end
+            fprintf('RETRY at %.4f d: dt=%.5f -> %.5f d | cut=%d | factor=%.3f (%s)\n', ...
+                t11/day,oldDt11/day,dti11/day,cut11+1,cutFactor11,err11.message);
+            cut11=cut11+1;
         end
     end
     assert(success11,'Adaptive step retries exhausted');
+    if l07Pending11
+        l07Recovered11=l07Recovered11+1;
+        NewOil_L07Log(l07Path11,solverCalls11,(t11-dti11)/day,dti11/day,lastSolveSec11,'RECOVERED','');
+        fprintf('L07 RECOVERED | t=%.12g d | dt=%.12g d\n',(t11-dti11)/day,dti11/day);
+    end
     acceptedSteps11=acceptedSteps11+1;
+    if GAS_PHASE_DIAGNOSTICS
+        gasMask11=NewOil_GasDiagnostics(gasPath11,solverCalls11,t11/day,state11,modelProd,GAS_PHASE_SG_TOL,gasMask11);
+    end
     stepWall11(end+1,1)=toc(simTimer11);
+    % v34: preserve the original FIXED branch exactly.
+    growthCalls11=solverCalls11-growthStartCalls11;
+    growthRetry11=(cut11>0 || growthCalls11>1);
+    growthModeChanged11=~strcmp(growthStartMode11,activeMode11);
+    growthCalendar11=calendarLimited11 && abs(dti11-trialDtInitial11)<1e-7;
+    growthIter11=NewOil_ReportIterations(reportStep11);
+    growthFactor11=DTGROW;
+    growthReason11='FIXED';
+    moderateCount11=0;
+    if strcmpi(DT_GROWTH_MODE,'FIXED')
     % A calendar-only short step must not reset the next month's adaptive dt.
     % If an external retry reduced this step, keep the reduced value instead.
     if calendarLimited11 && abs(dti11-trialDtInitial11)<1e-7
@@ -333,17 +642,53 @@ while t11 < tEnd11-1e-7 && ~completed11
         nowTarget11=min(requestedLRAT11,RAMP_LRAT_START+nowRampIdx11*RAMP_LRAT_STEP);
         if nowTarget11>prevTarget11+1e-10, nextDt11=DTINIT_DAYS*day; end
     end
-    if numel(mode11)>1 && ~strcmp(mode11{end},mode11{end-1})
-        nextDt11=DTINIT_DAYS*day;
+    if ~strcmp(modeBefore11,activeMode11)
+        nextDt11=min(DTMAX_DAYS*day,max(DTMIN_DAYS*day,dti11*DTGROW));
+    end
+        if growthCalendar11, growthReason11='FIXED_CALENDAR'; end
+    else
+        [growthFactor11,growthStreak11,growthReason11,moderateStreak11,moderatePrev11,moderateCount11]=NewOil_TimestepGrowth( ...
+            growthIter11,growthStreak11,growthRetry11,growthCalendar11, ...
+            growthModeChanged11,growthCfg11,moderateStreak11,moderatePrev11);
+        if strcmp(growthReason11,'CALENDAR')
+            nextDt11=dtAdaptiveBeforeCalendar11;
+        else
+            nextDt11=min(DTMAX_DAYS*day,max(DTMIN_DAYS*day,dti11*growthFactor11));
+        end
+        % Preserve the v33 rate-ramp restart and reset history.
+        if RAMP_LRAT_ENABLED && numel(time11)>1
+            prevRampIdx11=floor((time11(end-1)+1e-9)/RAMP_LRAT_EVERY_DAYS);
+            nowRampIdx11=floor((time11(end)+1e-9)/RAMP_LRAT_EVERY_DAYS);
+            prevTarget11=min(requestedLRAT11,RAMP_LRAT_START+prevRampIdx11*RAMP_LRAT_STEP);
+            nowTarget11=min(requestedLRAT11,RAMP_LRAT_START+nowRampIdx11*RAMP_LRAT_STEP);
+            if nowTarget11>prevTarget11+1e-10
+                nextDt11=DTINIT_DAYS*day; growthStreak11=0; growthReason11='RATE_RESET';
+                moderateStreak11=0; moderatePrev11=NaN; moderateCount11=0;
+            end
+        end
+    end
+    if DT_GROWTH_DIAGNOSTICS
+        fidGrowth11=fopen(growthPath11,'a');
+        if fidGrowth11>=0
+            fprintf(fidGrowth11,'%d,%.12g,%.12g,%g,%d,%.8g,%.12g,%s,%d,%d,%d,%d\n', ...
+                solverCalls11,t11/day,dti11/day,growthIter11,growthStreak11, ...
+                growthFactor11,nextDt11/day,growthReason11,cut11,growthCalls11,moderateCount11,moderateStreak11);
+            fclose(fidGrowth11);
+        else
+            warning('Cannot append timestep growth diagnostics');
+        end
     end
     atReport11=abs(t11/day-reportDays11(nextReport11))<1e-7;
     if atReport11 || completed11
         displayMode11=upper(activeMode11);
         if strcmpi(activeMode11,'lrat'), displayMode11='Liquid_rate'; end
-        fprintf('REPORT %s | t=%.4f d | OPERATE=%s | Np=%.3f m3 Wp=%.3f m3 Gp=%.6f MMm3 | Qo=%.5f Qw=%.5f WCUT=%.5f BHP=%.5f | AQ=%.3f\n', ...
+        fprintf('REPORT %s | t=%.4f d | OPERATE=%s | Np=%.3f m3 Wp=%.3f m3 Gp=%.6f MMm3 | Qo=%.5f Qw=%.5f WCUT=%.5f GOR=%.5f BHP=%.5f | AQ=%.3f\n', ...
             datestr(START_SERIAL+t11/day,'yyyy-mm-dd'),t11/day,displayMode11, ...
             sum(qO11.*dtDone11/day),sum(qW11.*dtDone11/day),sum(qG11.*dtDone11/day)/1e6, ...
-            qO11(end),qW11(end),wcut11(end),bhp11(end),AQ_CT.cumulative);
+            qO11(end),qW11(end),wcut11(end),gor11(end),bhp11(end),AQ_CT.cumulative);
+        ioTimer11=tic;
+        ioPhase11=1;
+        checkpointCount11=checkpointCount11+1;
         % Save complete aquifer and all accepted-step histories for reliable RESTART.
         configSaved11=config11; stateSaved11=state11; tSaved11=t11;
         aquiferSaved11=AQ_CT; activeModeSaved11=activeMode11;
@@ -373,6 +718,10 @@ while t11 < tEnd11-1e-7 && ~completed11
                 warning('Checkpoint could not be replaced or backed up: %s / %s',msg11,backupMsg11);
             end
         end
+        checkpointSec11=checkpointSec11+toc(ioTimer11);
+        ioTimer11=tic;
+        ioPhase11=2;
+        csvCount11=csvCount11+1;
         % Accepted-step history: control target, cumulative volumes, then rates.
         [fidHist11,~]=NewOil_SafeFopen(historyFile11);
         if fidHist11>=0
@@ -422,20 +771,33 @@ while t11 < tEnd11-1e-7 && ~completed11
         % Rebuild report CSV from accepted steps on report boundaries.
         [fid11,~]=NewOil_SafeFopen(reportFile11);
         if fid11>=0
-        fprintf(fid11,'Date,Time_d,OPERATE,Qo_m3d,Qw_m3d,WCUT,BHP_bar,Np_m3,Wp_m3,Aquifer_m3\n');
+        fprintf(fid11,'Date,Time_d,OPERATE,Qo_m3d,Qw_m3d,WCUT,GOR,BHP_bar,Np_m3,Wp_m3,Aquifer_m3\n');
         np11=cumsum(qO11.*dtDone11/day); wp11=cumsum(qW11.*dtDone11/day);
+        reportIndices11=[];
         for r11=1:numel(reportDays11)
             k11=find(abs(time11-reportDays11(r11))<1e-7,1,'last');
-            if isempty(k11),continue;end
+            if ~isempty(k11), reportIndices11(end+1)=k11; end
+        end
+        if completed11 && ~isempty(time11)
+            reportIndices11=unique([reportIndices11,numel(time11)]);
+        end
+        for k11=reportIndices11
             modeLabelReport11=mode11{k11};
             if strcmpi(modeLabelReport11,'lrat'), modeLabelReport11='Liquid_rate'; end
-            fprintf(fid11,'%s,%.10g,%s,%.10g,%.10g,%.10g,%.10g,%.10g,%.10g,%.10g\n', ...
+            fprintf(fid11,'%s,%.10g,%s,%.10g,%.10g,%.10g,%.10g,%.10g,%.10g,%.10g,%.10g\n', ...
                 datestr(START_SERIAL+time11(k11),'yyyy-mm-dd'),time11(k11),modeLabelReport11, ...
-                qO11(k11),qW11(k11),wcut11(k11),bhp11(k11),np11(k11),wp11(k11),aqCum11(k11));
+                qO11(k11),qW11(k11),wcut11(k11),gor11(k11),bhp11(k11),np11(k11),wp11(k11),aqCum11(k11));
         end
         fclose(fid11);
         end
+        csvSec11=csvSec11+toc(ioTimer11);
+        ioPhase11=0;
         catch saveErr11
+            if ioPhase11==1
+                checkpointSec11=checkpointSec11+toc(ioTimer11);
+            elseif ioPhase11==2
+                csvSec11=csvSec11+toc(ioTimer11);
+            end
             warning('Nonfatal report/checkpoint save error at day %.4f: %s',t11/day,saveErr11.message);
         end
     end
@@ -466,6 +828,35 @@ else
     warning('Cannot write adaptive_benchmark.csv');
 end
 
+% Exclusive timing categories; benchmark/timing output itself is excluded.
+otherSec11=elapsed11-acceptedSolveSec11-rejectedSolveSec11-checkpointSec11-csvSec11;
+timingLabels11={'Accepted solver calls','Rejected solver calls','Checkpoint saving','CSV reports saving','Other adaptive operations','Total adaptive time'};
+timingValues11=[acceptedSolveSec11,rejectedSolveSec11,checkpointSec11,csvSec11,otherSec11,elapsed11];
+timingCounts11=[acceptedCalls11,rejectedCalls11,checkpointCount11,csvCount11,NaN,NaN];
+fprintf('\n=== COMPUTATIONAL TIME DISTRIBUTION ===\n');
+fprintf('%-30s %12s %10s %10s\n','Operation','Seconds','Percent','Count');
+for ktiming11=1:numel(timingValues11)
+    fprintf('%-30s %12.3f %9.2f%% %10g\n',timingLabels11{ktiming11},timingValues11(ktiming11),100*timingValues11(ktiming11)/max(elapsed11,eps),timingCounts11(ktiming11));
+end
+fprintf('Solver call accounting: %d / %d\n',acceptedCalls11+rejectedCalls11,solverCalls11);
+if L07_ENABLED
+    fprintf('L07 | Exceptions: %d | Recovered levels: %d | Exception solver time: %.6f s (included in rejected calls)\n',l07Count11,l07Recovered11,l07Seconds11);
+    fidL07=fopen(fullfile(RESULT_DIRECTORY,'L07_Summary.csv'),'w'); assert(fidL07>=0);
+    fprintf(fidL07,'Exceptions,Recovered_levels,Exception_seconds\n%d,%d,%.12g\n',l07Count11,l07Recovered11,l07Seconds11); fclose(fidL07);
+end
+try
+    [fidTiming11,~]=NewOil_SafeFopen(fullfile(RESULT_DIRECTORY,'computational_time.csv'));
+    if fidTiming11>=0
+        fprintf(fidTiming11,'Operation,Seconds,Percent,Count\n');
+        for ktiming11=1:numel(timingValues11)
+            fprintf(fidTiming11,'%s,%.10g,%.10g,%.10g\n',timingLabels11{ktiming11},timingValues11(ktiming11),100*timingValues11(ktiming11)/max(elapsed11,eps),timingCounts11(ktiming11));
+        end
+        fclose(fidTiming11);
+    end
+catch timingErr11
+    warning('Nonfatal timing report error: %s',timingErr11.message);
+end
+
 fprintf('\nStage 11B final results:\n');
 if AQ_CT.enabled, fprintf('Aquifer cumulative influx = %.6f m3\n',AQ_CT.cumulative); end
 fprintf('Stop reason: %s\n',stopReason11);
@@ -473,8 +864,8 @@ if ~isempty(time11)
     fprintf('Time %.2f d; steps %d; final OPERATE %s\n', ...
         time11(end),numel(time11), ...
         strrep(upper(activeMode11),'LRAT','Liquid_rate'));
-    fprintf('Qo %.6f, Qw %.6f, QL %.6f m3/day; WCUT %.6f; BHP %.6f bar\n', ...
-        qO11(end),qW11(end),qO11(end)+qW11(end),wcut11(end),bhp11(end));
+    fprintf('Qo %.6f, Qw %.6f, QL %.6f m3/day; WCUT %.6f; GOR %.6f; BHP %.6f bar\n', ...
+        qO11(end),qW11(end),qO11(end)+qW11(end),wcut11(end),gor11(end),bhp11(end));
     fprintf('Np %.6f, Wp %.6f m3\n', ...
         sum(qO11.*dtDone11/day),sum(qW11.*dtDone11/day));
 end
@@ -483,8 +874,5 @@ fprintf('Results saved in: %s\n',RESULT_DIRECTORY);
 
 % ============================================================
 
-NewOil_BalanceReport(state11,modelProd,fluid,rock,state0,AQ_CT, ...
-    sum(qO11.*dtDone11/day),sum(qW11.*dtDone11/day), ...
-    sum(qG11.*dtDone11/day),t11/day,RESULT_DIRECTORY);
 
 end

@@ -1,0 +1,58 @@
+=== MODEL MAIN CHARACTERISTICS ===
+Parameter                                               Value Unit              
+--------------------------------------------------------------------------------
+Oil saturation pressure                            153.472000 bar               
+Oil viscosity                                        4.087800 mPa*s             
+Perforated layers K                                     1÷30 -                 
+Horizontal permeability                             40.000000 mD                
+Permeability anisotropy kh/kv                        1.000000 -                 
+Skin factor                                          5.500000 -                 
+Completion WI                                     1720.460000 mD*m              
+Well productivity index                                   N/A m3/(day*bar)      
+Reservoir pressure at WOC depth                           N/A bar               
+Bottomhole pressure at WOC depth                          N/A bar               
+Pressure drawdown                                         N/A bar               
+Oil production rate                                       N/A m3/day            
+Water production rate                                     N/A m3/day            
+Liquid production rate                                    N/A m3/day            
+Barrier radial cells                                    1÷15 -                 
+Barrier inner radius                                      N/A m                 
+Barrier outer radius                                24.076000 m                 
+Barrier status                                       DISABLED -                 
+Aquifer status                                       DISABLED -                 
+
+=== MRST INITIAL MATERIAL BALANCE at t=0.000 d ===
+Parameter                                               Value Unit              
+--------------------------------------------------------------------------------
+Total Pore Volume                                 2825.993584 M rm3             
+HC. Pore Volume                                    255.018581 M rm3             
+Fluids in Place                                                                 
+  Stock Tank Oil                                   200.474823 M m3              
+  Mobile STO (est.)                                 78.045146 M m3              
+  Total Gas                                         16.745081 MM m3             
+  Free Gas                                           0.000000 MM m3             
+  Water                                           2530.426350 M m3              
+  Reservoir Oil                                    255.018581 M rm3             
+  Reservoir Gas                                      0.000000 M rm3             
+  Reservoir Water                                 2570.975003 M rm3             
+  Water Influx                                       0.000000 M m3              
+Average Pressure                                                                
+  Total Pore Volume                              28563.234379 kPa               
+  HC. Pore Volume                                28279.953241 kPa               
+Average Saturation                                                              
+  Oil                                                9.024033 %                 
+  Gas                                                0.000000 %                 
+  Water                                             90.975967 %                 
+Percentage Recovery                                                             
+  Stock Tank Oil                                     0.000000 %                 
+  STO as a % of Mobile Oil                           0.000000 %                 
+  Total Gas                                          0.000000 %                 
+  Water                                              0.000000 %                 
+Cumulative Injection                                                            
+  Oil                                                0.000000 M m3              
+  Gas                                                0.000000 MM m3             
+  Water                                              0.000000 M m3              
+Cumulative Production                                                           
+  Oil                                                0.000000 M m3              
+  Gas                                                0.000000 MM m3             
+  Water                                              0.000000 M m3              

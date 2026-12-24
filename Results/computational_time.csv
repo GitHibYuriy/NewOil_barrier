@@ -1,0 +1,7 @@
+Operation,Seconds,Percent,Count
+Accepted solver calls,464.9687853,73.6453558,288
+Rejected solver calls,117.9089191,18.67532741,39
+Checkpoint saving,3.157440901,0.5000999334,45
+CSV reports saving,8.904260159,1.410325657,45
+Other adaptive operations,36.42258644,5.768891208,NaN
+Total adaptive time,631.3619919,100,NaN
